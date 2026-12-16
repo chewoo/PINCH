@@ -1,0 +1,18 @@
+The restart of xatlas's brute-force search used in the paper (appendix). Apply to xatlas.cpp of
+https://github.com/jpcy/xatlas (MIT, (c) Jonathan Young), as vendored by the Python binding xatlas 0.0.11.
+In the unpacked source package xatlas-0.0.11:  cd extern/xatlas && patch -p1 < xatlas_restart.patch
+
+--- a/source/xatlas/xatlas.cpp
++++ b/source/xatlas/xatlas.cpp
+@@ -8531,6 +8531,11 @@
+ 				}
+ 				if (foundLocation)
+ 					break;
++				// before giving up on this atlas, search it again from the origin.
++				if (options.bruteForce && (chartStartPositions[currentAtlas].x != 0 || chartStartPositions[currentAtlas].y != 0)) {
++					chartStartPositions[currentAtlas] = Vector2i(0, 0);
++					continue;
++				}
+ 				// Chart doesn't fit in the current bitImage, try the next one.
+ 				currentAtlas++;
+ 			}

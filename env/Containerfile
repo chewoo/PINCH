@@ -1,0 +1,6 @@
+# The build and run environment of the paper: CUDA 12.4.1 on Ubuntu 22.04 (g++ 11.4), plus Python for the tools.
+FROM docker.io/nvidia/cuda:12.4.1-devel-ubuntu22.04
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-pip \
+    && rm -rf /var/lib/apt/lists/*
+COPY requirements.txt /tmp/requirements.txt
+RUN pip3 install --no-cache-dir -r /tmp/requirements.txt

@@ -1,0 +1,11 @@
+# Versions of the tested container (Python 3.10). The chart extraction depends on shapely and trimesh.
+# validate.py
+numpy==2.2.6
+shapely==2.1.2
+pillow==12.3.0
+matplotlib==3.10.9
+# bench_charts.py (chart sets from 3D models)
+trimesh==5.2.5
+# pack_xatlas.py (the xatlas baseline; optional, not installed by the container file)
+# xatlas==0.0.11
+# mapbox-earcut
