@@ -169,9 +169,9 @@ the file's header says how to apply it to the source package of the Python bindi
 | | Main server | Second server |
 |---|---|---|
 | GPU | NVIDIA GeForce RTX 5090, 32 GB | NVIDIA GeForce RTX 3090, 24 GB |
-| CPU | AMD EPYC 9755 (128 cores) | not recorded |
-| Host | Rocky Linux 8.10, NVIDIA driver 610.57.04 | not recorded |
-| Build | container `nvidia/cuda:12.4.1-devel-ubuntu22.04`: nvcc 12.4.131, g++ 11.4.0 | same image |
+| CPU | AMD EPYC 9755 (128 cores) | 2 x AMD EPYC 9565 (72 cores each) |
+| Host | Rocky Linux 8.10, NVIDIA driver 610.57.04 | Rocky Linux 9.8, NVIDIA driver 610.43.02 |
+| Build | container `nvidia/cuda:12.4.1-devel-ubuntu22.04`: nvcc 12.4.131, g++ 11.4.0 | container with CUDA 12.8 |
 
 One GPU is used. PINCH holds a median of 258 MiB of device memory on the benchmark and at most
 4,088 MiB. The build targets `-arch=sm_86` (`ARCH=sm_90 ./build.sh` selects another); on a newer GPU the
