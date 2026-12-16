@@ -2,12 +2,21 @@
 
 **Parallel Interactive Nesting of Charts for High-Quality GPU Texture Packing**
 
-PINCH is a texture atlas packer that runs entirely on the GPU (CUDA). It places the 2D charts of a 3D
-surface into a fixed-size square atlas at one common scale, as large as possible, with at least 2 empty
-texels between charts. Small charts are nested into the cavities of large ones, and many candidate
-packings run side by side in one kernel launch.
+PINCH is a texture atlas packer that runs on the GPU (CUDA). It places the 2D charts of a 3D surface
+into a fixed-size square atlas at one common scale, as large as possible. Small charts are nested into
+the cavities of large ones, and many candidate packings run side by side in one kernel launch.
 
-On the 80 benchmark instances of the paper (101 to 92,248 charts, one NVIDIA GeForce RTX 5090):
+<p align="center">
+  <img src="docs/example_tabi.png" width="46%" alt="The example packed by TABI">
+  <img src="docs/example_pinch.png" width="46%" alt="The example packed by PINCH">
+</p>
+
+*The same 600 charts in a 512 x 512 atlas (`./run.sh example`). Left: TABI, scale 0.31. Right: PINCH
+fills the cavities and reaches scale 0.36.*
+
+## Results
+
+On the paper's 80 instances (101 to 92,248 charts) on one NVIDIA GeForce RTX 5090:
 
 | | PINCH | TABI (our re-implementation) |
 |---|---|---|
@@ -15,23 +24,9 @@ On the 80 benchmark instances of the paper (101 to 92,248 charts, one NVIDIA GeF
 | Median time per instance | 4.7 ms | 2.5 ms |
 | Larger scale factor on | **73 instances** (equal on 7) | 0 instances |
 
-## Contents
-
-| Path | What it is |
-|---|---|
-| `src/pinch.cpp` | PINCH. One source with two builds: `bin/pinch` (GPU) and `bin/pinch_cpu` (CPU, OpenMP) |
-| `src/tabi_gpu.cu` | Our CUDA re-implementation of the two baselines, TABI and Chameleon (`bin/tabi_gpu`) |
-| `build.sh` | Builds the three binaries |
-| `run.sh` | Runs an example, one chart set, or the whole benchmark with the paper's setting |
-| `examples/` | A synthetic chart set of 600 charts for a first run, no download needed |
-| `bench/` | The benchmark as lists of instances: `bench80.txt` (the paper's 80) and `bench_all.txt` (88, before the second selection rule) |
-| `results/` | The raw result lines behind the paper's main comparison on the RTX 5090 |
-| `tools/` | Checker of a packing on the texel grid, chart extraction from 3D models, benchmark selection, summary of a run, the xatlas baseline |
-| `env/` | Container file and Python requirements |
-
-TABI is by Gu, Vining and Sheffer (*TABI: Tight and Balanced Interactive Atlas Packing*, Computer Graphics
-Forum 2026, arXiv 2602.07782) and Chameleon by Igarashi and Cosgrove (*Adaptive Unwrapping for Interactive
-Texture Painting*, I3D 2001). Neither has public code; ours is written from the papers.
+<p align="center">
+  <img src="docs/tradeoff.png" width="70%" alt="Mean stretch against median time for five packers">
+</p>
 
 ## Quick start
 
@@ -43,34 +38,14 @@ Texture Painting*, I3D 2001). Neither has public code; ours is written from the 
 ./run.sh example
 ```
 
-The example packs `examples/synthetic_600.txt` into a 512 x 512 atlas with PINCH, TABI and Chameleon,
-prints one result line per method, checks every packing on the texel grid and draws it to `out/`.
+The example packs `examples/synthetic_600.txt` with PINCH, TABI and Chameleon, checks every packing on
+the texel grid and draws it to `out/`. Expected best scale factors: 23/64 for PINCH, 20/64 for TABI and
+Chameleon, each with `overlap texels 0, texels outside 0, smallest gap between charts 3 texel(s)`.
 
-Expected result (the packings do not depend on the GPU):
+**Requirements:** an NVIDIA GPU, CUDA toolkit 12.x (`nvcc`), g++ with OpenMP, and Python 3 with the
+packages of `env/requirements.txt` for the tools.
 
-| Method | Best scale factor |
-|---|---|
-| PINCH | 23/64 |
-| TABI | 20/64 |
-| Chameleon | 20/64 |
-
-The check reports `overlap texels 0, texels outside 0, smallest gap between charts 3 texel(s)`. A gap of
-1 means touching texels, so 3 means 2 empty texels in between, the gutter.
-
-## Requirements
-
-- An NVIDIA GPU with a recent driver. One GPU is used.
-- CUDA toolkit 12.x (`nvcc`) and g++ with OpenMP.
-- For the tools: Python 3 with the packages of `env/requirements.txt`.
-
-`build.sh` targets `-arch=sm_86`; `ARCH=sm_90 ./build.sh` selects another architecture. On a GPU newer
-than the build's architecture the driver compiles the kernels at the first run of a binary, so that run
-is slow once. Both programs are built with `-fmad=false`, so the packings do not depend on the GPU.
-PINCH holds a median of 258 MiB of device memory on the benchmark and at most 4,088 MiB.
-
-### Container
-
-With podman or docker and the NVIDIA container toolkit, no local CUDA toolkit is needed:
+**Without a local CUDA toolkit**, use the container (podman or docker with the NVIDIA container toolkit):
 
 ```bash
 podman build -t pinch -f env/Containerfile env
@@ -80,45 +55,39 @@ podman build -t pinch -f env/Containerfile env
 podman run --rm --device nvidia.com/gpu=0 -v "$PWD:$PWD" -w "$PWD" pinch bash -c './build.sh && ./run.sh example'
 ```
 
-With docker, replace `--device nvidia.com/gpu=0` by `--gpus all`. If the container refuses to start on a
-GPU newer than the image knows, add `-e NVIDIA_DISABLE_REQUIRE=1`.
+With docker, replace `--device nvidia.com/gpu=0` by `--gpus all`.
 
-### The paper's machines
+## Contents
 
-| | Main server | Second server |
-|---|---|---|
-| GPU | NVIDIA GeForce RTX 5090, 32 GB, 170 multiprocessors | NVIDIA GeForce RTX 3090, 24 GB, 82 multiprocessors |
-| CPU | AMD EPYC 9755 (128 cores) | not recorded |
-| Host | Rocky Linux 8.10, NVIDIA driver 610.57.04 | not recorded |
-| Build | container `nvidia/cuda:12.4.1-devel-ubuntu22.04`: nvcc 12.4.131, g++ 11.4.0 | same image |
+| Path | What it is |
+|---|---|
+| `src/pinch.cpp` | PINCH: `bin/pinch` (GPU) and `bin/pinch_cpu` (CPU, OpenMP) from one source |
+| `src/tabi_gpu.cu` | Our CUDA re-implementation of the baselines TABI and Chameleon (`bin/tabi_gpu`) |
+| `build.sh`, `run.sh` | Build and run scripts |
+| `examples/` | A synthetic set of 600 charts |
+| `bench/` | The benchmark as lists of instances (`bench80.txt` is the paper's 80) |
+| `results/` | Raw result lines of the paper's main comparison |
+| `tools/` | Packing checker, chart extraction, benchmark selection, run summary, xatlas baseline |
+| `env/` | Container file and Python requirements |
 
 ## Usage
-
-### One chart set
 
 ```bash
 ./run.sh one <charts.txt|charts.json> <atlas width>
 ```
 
-Paths are taken relative to the directory you call it from; the packings go to `out/`.
-
-**Input.** The number of charts, then per chart the number of vertices `m` and `m` pairs `x y`, in texels
-of the original texture.
-
-**Output.** The transformed polygons as JSON, which `tools/validate.py tabi` checks, and one result line:
+**Input:** the number of charts, then per chart the number of vertices `m` and `m` pairs `x y`, in
+texels of the original texture. **Output:** the packing as JSON in `out/` and one result line:
 
 | Field | Meaning |
 |---|---|
-| `best k/64` | The largest of the 64 scale factors that fits. The stretch of the paper is 64 / k |
+| `best k/64` | The largest of the 64 scale factors that fits; the stretch is 64 / k |
 | `density` | Chart area over atlas area |
 | `guests` | PINCH: the number of nested charts |
-| `time`, `input`, `output` | PINCH: the best of `PAIR_REPEAT` runs from the input in device memory to the result in device memory, the upload of the outlines, and the download with the file. The time of the paper is `time` + `input` |
-| `total` | TABI and Chameleon: `charts` + `sort+alloc` + `packing`, the time of the paper. `context` (creating the GPU context) is not part of it |
+| `time` + `input` | PINCH: the time reported in the paper |
+| `total` | TABI and Chameleon: the time reported in the paper |
 
-### The binaries
-
-The paper's setting is gutter 2, 64 scale factors, and for PINCH mode 5 with `PAIR_GPU=1` (the whole run
-on the GPU):
+The binaries can also be called directly (gutter 2, 64 scale factors, as in the paper):
 
 ```bash
 PAIR_GPU=1 PAIR_REPEAT=3 bin/pinch charts.txt out.json 2048 2 64 5
@@ -128,103 +97,95 @@ PAIR_GPU=1 PAIR_REPEAT=3 bin/pinch charts.txt out.json 2048 2 64 5
 bin/tabi_gpu charts.txt out.json 2048 2 64 full 256 5
 ```
 
-The last arguments of `tabi_gpu` are the mode (`full` for TABI, `chameleon` for Chameleon), the threads
-per block and the number of repeats.
-
-The CPU build runs the CPU counterpart of the method (mode 4: nest once, replay, rows on the host). It is
-not step for step the GPU run and can give another scale factor:
-
 ```bash
 OMP_NUM_THREADS=16 OMP_PROC_BIND=true bin/pinch_cpu charts.txt out.json 2048 2 64 4
 ```
 
+For `tabi_gpu`, `full` selects TABI and `chameleon` selects Chameleon. `pinch_cpu` runs the CPU
+counterpart of the method (mode 4), which can give another scale factor than the GPU run.
+
 ### Switches of the paper's experiments
 
-The binaries read environment variables. All of them are listed at the top of `src/pinch.cpp` and
-`src/tabi_gpu.cu`.
-
-| Experiment of the paper | Switch |
+| Experiment | Environment variable |
 |---|---|
-| Ablation | `PAIR_NOPAIR=1` (no nesting), `PAIR_LEFT=0` (no left-over fill), `PAIR_ORIENTS=<n>` (number of orientation rules), `PAIR_NOBOUND=1` (no upper bound on the range of scale factors), `PAIR_FRAME=1` (a guest may leave the box of its host) |
+| Ablation | `PAIR_NOPAIR=1` no nesting, `PAIR_LEFT=0` no left-over fill, `PAIR_ORIENTS=<n>` orientation rules, `PAIR_NOBOUND=1` no bound on the scale range, `PAIR_FRAME=1` guests may leave the host's box |
 | Time budget | `PAIR_BUDGET=<ms>` with `PAIR_AHEAD=2.6,1.2` |
-| Profile by stage | `PAIR_PROF=1` (PINCH), `TABI_PROF=1` (TABI) |
+| Profile by stage | `PAIR_PROF=1`, `TABI_PROF=1` |
 | Device memory | `PAIR_MEM=1` |
-| Time of every repeat | `PAIR_TIMES=1` (PINCH), `TABI_TIMES=1` (TABI, Chameleon) |
-| Comparison with the CPU | `bin/pinch_cpu` in mode 4, as above |
+| Time of every repeat | `PAIR_TIMES=1`, `TABI_TIMES=1` |
 
-## Reproducing the main comparison
+The full list is at the top of each source file.
 
-### The numbers of the paper
+## Reproducing the paper
 
-The raw lines of the paper's run are in the repository, so the numbers can be checked without a GPU:
+**Check the numbers without a GPU.** The raw lines of the paper's run are included:
 
 ```bash
 python3 tools/summary.py results/bench80_rtx5090.raw
 ```
 
-This prints, for PINCH and TABI, the mean stretch, the median time, the spread of the runs and the
-per-instance comparison.
+**Run the benchmark.** The chart sets are not in this repository, because they are derived from other
+people's models and not all licences allow redistribution. To rebuild them:
 
-### A new run
+1. Download the models:
+   [Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets) (the `.glb` files, as
+   of December 2026), the [Objaverse 1.0](https://huggingface.co/datasets/allenai/objaverse) models
+   listed in `bench/objaverse_sample_400.txt`, and chunk 2 of
+   [Real-World Textured Things](https://texturedmesh.isti.cnr.it/download) (the `.obj` and its
+   `texmetro.json`).
 
-The chart sets are not in this repository: they are derived from other people's models, and not all of
-their licences allow redistribution. To rebuild them:
-
-1. **Download the models.**
-   - Khronos glTF Sample Assets: https://github.com/KhronosGroup/glTF-Sample-Assets (the `.glb` files; we
-     used the repository as of December 2026, and it grows over time).
-   - Objaverse 1.0: the models listed in `bench/objaverse_sample_400.txt` (uid and path below
-     https://huggingface.co/datasets/allenai/objaverse/resolve/main/).
-   - Real-World Textured Things, chunk 2: https://texturedmesh.isti.cnr.it/download (the `.obj` and the
-     `texmetro.json` beside it).
-
-2. **Extract one chart set per texture**, sized in texels:
+2. Extract one chart set per texture:
 
    ```bash
    mkdir -p <data dir>/bench/<source> && python3 tools/bench_charts.py <model.glb|model.obj> <data dir>/bench/<source> <name>
    ```
 
    `<source>` is `khronos`, `objaverse` or `rwtt`. `<name>` is the file name for Khronos (`Lantern`), the
-   first 12 characters of the uid for Objaverse, and the dataset's folder name for Real-World Textured
-   Things (`RWT217` for `RWT217/<model>.obj`). A model with several textures gives `<name>_t0.json`,
-   `<name>_t1.json`, and so on.
+   first 12 characters of the uid for Objaverse, and the folder name for Real-World Textured Things
+   (`RWT217`).
 
-3. **Apply the two selection rules of the paper:**
+3. Apply the paper's two selection rules, which write `bench80.txt` into the data directory:
 
    ```bash
    python3 tools/bench_select.py <data dir> && python3 tools/bench_exclude.py <data dir>
    ```
 
-   They write `bench_all.txt` (88 instances), `bench80.txt` (the 80 of the paper) and
-   `bench_excluded.txt` into the data directory. The lists we obtained are in `bench/`; their columns are
-   path, charts, atlas side at full size (the texture's longer side rounded down to a power of two) and
-   source.
-
-4. **Run the benchmark**, with the atlas at half the texture size as in the paper:
+4. Run PINCH and TABI on the 80 instances, with the atlas at half the texture size:
 
    ```bash
    ./run.sh bench bench/bench80.txt <data dir>
    ```
 
-   It runs PINCH and TABI in two alternating passes and prints the same summary as above.
+**Timing.** Every time of the paper is the median of 20 runs: two processes of 11 repeats each, the
+first repeat dropped because it allocates the buffers. `./run.sh bench` measures this way.
 
-### How the times are measured
+**xatlas.** `tools/pack_xatlas.py` runs the CPU baseline (`pip install xatlas==0.0.11 mapbox-earcut`).
+`tools/xatlas_restart.patch` is the change to its brute-force search described in the paper's appendix;
+the file's header says how to apply it to the source package of the Python binding
+(then `pip install .` there).
 
-Every time of the paper is the median of 20 runs: two processes of 11 repeats each, the first repeat of
-a process dropped because it allocates the buffers. `./run.sh bench` measures this way. `./run.sh
-example` and `./run.sh one` print the best of a few repeats instead.
+## Hardware and environment of the paper
 
-### The xatlas baseline
+| | Main server | Second server |
+|---|---|---|
+| GPU | NVIDIA GeForce RTX 5090, 32 GB | NVIDIA GeForce RTX 3090, 24 GB |
+| CPU | AMD EPYC 9755 (128 cores) | not recorded |
+| Host | Rocky Linux 8.10, NVIDIA driver 610.57.04 | not recorded |
+| Build | container `nvidia/cuda:12.4.1-devel-ubuntu22.04`: nvcc 12.4.131, g++ 11.4.0 | same image |
 
-xatlas runs on the CPU and is not needed for PINCH. `tools/pack_xatlas.py` runs it on a chart set (first
-`pip install xatlas==0.0.11 mapbox-earcut`).
+One GPU is used. PINCH holds a median of 258 MiB of device memory on the benchmark and at most
+4,088 MiB. The build targets `-arch=sm_86` (`ARCH=sm_90 ./build.sh` selects another); on a newer GPU the
+driver compiles the kernels at the first run, which is slow once. Both programs are built with
+`-fmad=false`, so the packings do not depend on the GPU.
 
-`tools/xatlas_restart.patch` is the change to xatlas's brute-force search described in the paper's
-appendix (xatlas is (c) Jonathan Young, MIT). It applies to the source package of the Python binding:
+## References
 
-1. `pip download --no-binary :all: --no-deps xatlas==0.0.11` and unpack `xatlas-0.0.11.tar.gz`.
-2. Run `patch -p1 < xatlas_restart.patch` inside its `extern/xatlas` directory.
-3. Run `pip install .` at its top.
+- TABI: Gu, Vining and Sheffer, *TABI: Tight and Balanced Interactive Atlas Packing*, Computer Graphics
+  Forum 2026 (arXiv 2602.07782).
+- Chameleon: Igarashi and Cosgrove, *Adaptive Unwrapping for Interactive Texture Painting*, I3D 2001.
+- xatlas: Jonathan Young, https://github.com/jpcy/xatlas (MIT).
+
+Neither TABI nor Chameleon has public code; ours is written from the papers.
 
 ## Authors
 
